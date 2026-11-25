@@ -339,7 +339,7 @@ function formatDate(dateStr: string) {
                 class="h-8 px-4 rounded-lg bg-[#10B981] hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <CheckCircle2 class="w-3.5 h-3.5" />
-                <span>Setujui & Terbitkan Inbound</span>
+                <span>Setujui Pengadaan</span>
               </button>
             </div>
           </div>
@@ -391,7 +391,7 @@ function formatDate(dateStr: string) {
               </div>
 
               <div v-if="actionType === 'approve'" class="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                Persetujuan ini akan otomatis mengubah status berkas menjadi <strong class="font-bold">APPROVED</strong> dan menerbitkan draf mutasi masuk (<strong class="font-bold">Inbound</strong>) di sistem inventaris gudang.
+                Persetujuan ini akan mengesahkan izin pengadaan berstatus <strong class="font-bold">APPROVED</strong> dan mengunci daftar SKU, kuantitas, serta estimasi harga. Stok gudang baru akan bertambah setelah Staf Gudang mencatat kedatangan fisik pada menu <strong class="font-bold">Catat Barang Masuk (Inbound)</strong>.
               </div>
 
               <div v-else class="p-3.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/80 text-xs text-rose-800 dark:text-rose-300 leading-relaxed">

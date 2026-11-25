@@ -685,7 +685,7 @@ const visiblePages = computed(() => {
                 <th class="px-3 py-2.5 whitespace-nowrap">Tipe Mutasi</th>
                 <th class="px-3 py-2.5 whitespace-nowrap">Tanggal</th>
                 <th class="px-3 py-2.5 whitespace-nowrap">Pemasok / Tujuan</th>
-                <th class="px-3 py-2.5 whitespace-nowrap">Rincian Barang</th>
+                <th class="px-3 py-2.5 text-center whitespace-nowrap">Rincian Barang</th>
                 <th class="px-3 py-2.5 whitespace-nowrap">Petugas</th>
                 <th class="px-3 py-2.5 text-right whitespace-nowrap">Aksi</th>
               </tr>
@@ -762,15 +762,14 @@ const visiblePages = computed(() => {
                 </td>
 
                 <!-- Details Preview -->
-                <td class="px-3 py-2.5">
-                  <div class="flex items-center gap-1.5">
-                    <span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                      {{ tx.details_count || tx.details?.length || 0 }} SKU
-                    </span>
-                    <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-[150px]">
-                      {{ tx.details?.[0]?.product?.name || '' }}
-                    </span>
-                  </div>
+                <td class="px-3 py-2.5 text-center whitespace-nowrap">
+                  <span
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 text-[11px] font-bold tabular-nums border border-blue-200/60 dark:border-blue-900/60 shadow-2xs whitespace-nowrap"
+                    :title="tx.details && tx.details.length > 0 ? tx.details.map(d => `${d.product?.sku || 'SKU'}: ${d.product?.name || 'Produk'} (${d.quantity} ${d.product?.unit || 'pcs'})`).join(' | ') : 'Tidak ada rincian item'"
+                  >
+                    <Boxes class="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0" />
+                    <span>{{ (tx.details_count || tx.details?.length || 0).toLocaleString('id-ID') }} SKU</span>
+                  </span>
                 </td>
 
                 <!-- Creator -->

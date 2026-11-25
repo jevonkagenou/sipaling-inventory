@@ -11,6 +11,7 @@ import {
   DialogDescription,
 } from '@/Components/ui/dialog'
 import { Button } from '@/Components/ui/button'
+import RupiahInput from '@/Components/RupiahInput.vue'
 import {
   ArrowLeft,
   Plus,
@@ -110,7 +111,7 @@ function removeItem(index: number) {
 
 function selectProduct(index: number, product: ProductItem) {
   form.items[index].product_id = product.id
-  form.items[index].unit_price = product.unit_price
+  form.items[index].unit_price = Number(product.unit_price) || 0
   form.items[index].searchQuery = `${product.sku} - ${product.name}`
   form.items[index].isDropdownOpen = false
   if (form.items[index].quantity > product.current_stock) {
@@ -641,13 +642,10 @@ function applyCsvToForm() {
                   <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Harga Jual / Unit
                   </label>
-                  <input
-                    v-model.number="item.unit_price"
-                    type="number"
-                    step="any"
-                    min="0"
-                    placeholder="Rp"
-                    class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                  <RupiahInput
+                    v-model="item.unit_price"
+                    :show-preview="false"
+                    placeholder="0"
                   />
                 </div>
 

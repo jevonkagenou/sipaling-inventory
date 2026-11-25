@@ -213,7 +213,14 @@ class RestockRequestService
             ]);
         }
 
+        if ($request->isFulfilled()) {
+            throw ValidationException::withMessages([
+                'status' => ["Berkas pengadaan {$request->request_no} sudah pernah direalisasikan menjadi transaksi Inbound."],
+            ]);
+        }
+
         return $this->stockTransactionService->createInbound([
+            'restock_request_id' => $request->id,
             'party_name' => "Pengadaan Restock {$request->request_no}",
             'notes' => "Draf transaksi masuk (Inbound) otomatis dari persetujuan restock {$request->request_no}",
             'items' => $items,

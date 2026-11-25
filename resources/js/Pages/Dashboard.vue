@@ -190,11 +190,7 @@ const roleBadge = computed(() => {
 })
 
 function formatCurrency(val: number | string) {
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 2,
-  }).format(Number(val) || 0)
+  return formatRupiah(val)
 }
 
 function formatRupiah(val: number | string) {

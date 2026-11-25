@@ -19,6 +19,7 @@ class StockTransaction extends Model
         'party_name',
         'notes',
         'created_by',
+        'restock_request_id',
     ];
 
     protected $casts = [
@@ -33,5 +34,10 @@ class StockTransaction extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function restockRequest(): BelongsTo
+    {
+        return $this->belongsTo(RestockRequest::class, 'restock_request_id');
     }
 }

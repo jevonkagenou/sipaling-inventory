@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
+use App\Models\RestockRequest;
 use App\Models\StockTransaction;
 use App\Models\StockTransactionDetail;
 use App\Models\User;
@@ -61,12 +62,15 @@ class StockTransactionService
     /**
      * Mencatat transaksi barang masuk (Inbound) secara atomik.
      * Menggunakan DB::transaction: seluruh perubahan dibatalkan (rollback) otomatis jika terjadi kegagalan sistem.
+     * Jika berasal dari berkas Restock disetujui (restock_request_id), rincian SKU, kuantitas, dan harga beli
+     * dikunci ketat terhadap persetujuan Komisaris serta berkas ditandai selesai (fulfilled_at) agar tidak bisa diinput ulang.
      *
      * @param  array{
      *     reference_no?: string,
      *     transaction_date?: string,
      *     party_name?: string|null,
      *     notes?: string|null,
+     *     restock_request_id?: string|null,
      *     items: array<array{product_id: string, quantity: int, unit_price?: float|null, notes?: string|null}>
      * }  $data
      * @param  array{ip?: string|null, user_agent?: string|null}  $meta
@@ -82,6 +86,32 @@ class StockTransactionService
         $creator = $user ?? Auth::user();
 
         return DB::transaction(function () use ($data, $creator, $meta) {
+            $restockRequest = null;
+            $itemsToProcess = $data['items'];
+
+            if (! empty($data['restock_request_id'])) {
+                $restockRequest = RestockRequest::with('details')
+                    ->where('id', $data['restock_request_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (! $restockRequest->isApproved()) {
+                    throw ValidationException::withMessages([
+                        'restock_request_id' => "Berkas pengadaan {$restockRequest->request_no} tidak berstatus disetujui.",
+                    ]);
+                }
+
+                if ($restockRequest->isFulfilled()) {
+                    throw ValidationException::withMessages([
+                        'restock_request_id' => "Berkas pengadaan {$restockRequest->request_no} sudah selesai dicatat ke barang masuk (Inbound) dan tidak dapat diinput ulang.",
+                    ]);
+                }
+
+                if ($restockRequest->details->isNotEmpty()) {
+                    $itemsToProcess = $this->validateAndLockRestockItems($restockRequest, $data['items']);
+                }
+            }
+
             $referenceNo = $data['reference_no'] ?? $this->generateReferenceNumber('inbound');
 
             $transaction = StockTransaction::create([
@@ -91,13 +121,14 @@ class StockTransactionService
                 'party_name' => $data['party_name'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $creator?->id,
+                'restock_request_id' => $restockRequest?->id,
             ]);
 
             $totalQuantity = 0;
             $itemSummaries = [];
 
             // Urutkan item berdasarkan product_id secara konsisten untuk mencegah potensi deadlock saat konkurensi tinggi
-            $sortedItems = collect($data['items'])->sortBy('product_id')->values()->all();
+            $sortedItems = collect($itemsToProcess)->sortBy('product_id')->values()->all();
 
             foreach ($sortedItems as $item) {
                 // Lock row produk secara pesimistik untuk konsistensi & pencegahan race condition
@@ -123,11 +154,76 @@ class StockTransactionService
                 ];
             }
 
-            // Catat audit log jika activitylog aktif
-            $this->logActivity('inbound', $transaction, $creator, $totalQuantity, $itemSummaries, $meta);
+            if ($restockRequest) {
+                $restockRequest->update([
+                    'fulfilled_at' => now(),
+                ]);
+            }
 
-            return $transaction->load(['details.product', 'creator']);
+            // Catat audit log jika activitylog aktif
+            $this->logActivity('inbound', $transaction, $creator, $totalQuantity, $itemSummaries, $meta, $restockRequest);
+
+            return $transaction->load(['details.product', 'creator', 'restockRequest']);
         });
+    }
+
+    /**
+     * Memastikan rincian SKU, kuantitas, dan harga beli dari input client identik dengan berkas yang di-ACC Komisaris.
+     *
+     * @param  array<array{product_id: string, quantity: int, unit_price?: float|null, notes?: string|null}>  $submittedItems
+     * @return array<array{product_id: string, quantity: int, unit_price: float, notes?: string|null}>
+     */
+    protected function validateAndLockRestockItems(RestockRequest $restockRequest, array $submittedItems): array
+    {
+        $approvedDetails = $restockRequest->details->keyBy('product_id');
+
+        if (count($submittedItems) !== $approvedDetails->count()) {
+            throw ValidationException::withMessages([
+                'items' => "Jumlah baris SKU tidak boleh diubah atau ditambah/dikurangi dari berkas pengadaan {$restockRequest->request_no} yang disetujui Komisaris.",
+            ]);
+        }
+
+        $submittedByProduct = collect($submittedItems)->keyBy('product_id');
+        if ($submittedByProduct->count() !== $approvedDetails->count()) {
+            throw ValidationException::withMessages([
+                'items' => "Terdapat duplikasi atau perubahan SKU dari berkas pengadaan {$restockRequest->request_no}.",
+            ]);
+        }
+
+        $lockedItems = [];
+        foreach ($approvedDetails as $productId => $detail) {
+            $submitted = $submittedByProduct->get($productId);
+            if (! $submitted) {
+                throw ValidationException::withMessages([
+                    'items' => "Daftar SKU harus sama persis dengan berkas pengadaan {$restockRequest->request_no} yang disetujui Komisaris.",
+                ]);
+            }
+
+            $approvedQty = (int) ($detail->approved_quantity ?? $detail->requested_quantity);
+            $submittedQty = (int) ($submitted['quantity'] ?? 0);
+            if ($submittedQty !== $approvedQty) {
+                throw ValidationException::withMessages([
+                    'items' => "Kuantitas masuk dikunci sebesar {$approvedQty} unit sesuai persetujuan Komisaris (tidak dapat diubah).",
+                ]);
+            }
+
+            $approvedPrice = round((float) $detail->estimated_unit_price, 2);
+            $submittedPrice = isset($submitted['unit_price']) ? round((float) $submitted['unit_price'], 2) : $approvedPrice;
+            if (abs($submittedPrice - $approvedPrice) > 0.01) {
+                throw ValidationException::withMessages([
+                    'items' => 'Harga beli per unit dikunci sesuai estimasi anggaran yang disetujui Komisaris (tidak dapat diubah).',
+                ]);
+            }
+
+            $lockedItems[] = [
+                'product_id' => $productId,
+                'quantity' => $approvedQty,
+                'unit_price' => $approvedPrice,
+                'notes' => $submitted['notes'] ?? $detail->notes ?? "Ref: {$restockRequest->request_no}",
+            ];
+        }
+
+        return $lockedItems;
     }
 
     /**
@@ -244,7 +340,8 @@ class StockTransactionService
         ?User $user,
         int $totalQuantity,
         array $itemSummaries,
-        array $meta
+        array $meta,
+        ?RestockRequest $restockRequest = null
     ): void {
         if (! function_exists('activity')) {
             return;
@@ -252,19 +349,26 @@ class StockTransactionService
 
         $label = $event === 'inbound' ? 'penerimaan barang masuk (Inbound)' : 'pengeluaran barang (Outbound)';
 
+        $properties = [
+            'reference_no' => $transaction->reference_no,
+            'party_name' => $transaction->party_name,
+            'total_quantity' => $totalQuantity,
+            'items_count' => count($itemSummaries),
+            'items' => $itemSummaries,
+            'ip' => $meta['ip'] ?? request()?->ip(),
+            'user_agent' => $meta['user_agent'] ?? request()?->userAgent(),
+        ];
+
+        if ($restockRequest) {
+            $properties['restock_request_id'] = $restockRequest->id;
+            $properties['restock_request_no'] = $restockRequest->request_no;
+        }
+
         activity('inventory')
             ->performedOn($transaction)
             ->causedBy($user)
             ->event($event)
-            ->withProperties([
-                'reference_no' => $transaction->reference_no,
-                'party_name' => $transaction->party_name,
-                'total_quantity' => $totalQuantity,
-                'items_count' => count($itemSummaries),
-                'items' => $itemSummaries,
-                'ip' => $meta['ip'] ?? request()?->ip(),
-                'user_agent' => $meta['user_agent'] ?? request()?->userAgent(),
-            ])
+            ->withProperties($properties)
             ->log("Mencatat {$label}: Ref {$transaction->reference_no} ({$totalQuantity} unit)");
     }
 }

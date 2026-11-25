@@ -30,6 +30,7 @@ class RestockController extends Controller
             ->with([
                 'requester:id,name,email',
                 'reviewer:id,name,email',
+                'inboundTransaction:id,restock_request_id,reference_no,transaction_date',
                 'details.product:id,sku,name,unit,unit_price,current_stock,minimum_stock',
             ])
             ->withCount('details');
@@ -148,7 +149,7 @@ class RestockController extends Controller
     }
 
     /**
-     * Menyetujui Berkas Pengadaan Restock & Menerbitkan Transaksi Inbound Otomatis (Komisaris Only)
+     * Menyetujui Berkas Pengadaan Restock oleh Komisaris (Izin Pengadaan, menunggu kedatangan barang di Inbound)
      */
     public function approve(Request $request, RestockRequest $restockRequest): RedirectResponse
     {
@@ -168,12 +169,12 @@ class RestockController extends Controller
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ],
-            autoGenerateInbound: true
+            autoGenerateInbound: false
         );
 
         return back()->with(
             'success',
-            "Berkas pengadaan {$restockRequest->request_no} berhasil disetujui dan transaksi masuk (Inbound) gudang telah diterbitkan secara otomatis."
+            "Berkas pengadaan {$restockRequest->request_no} berhasil disetujui dan kini siap diproses pada pencatatan Barang Masuk (Inbound) saat fisik barang tiba."
         );
     }
 

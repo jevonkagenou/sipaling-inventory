@@ -161,7 +161,7 @@ class RestockRequestControllerTest extends TestCase
         $response->assertSessionHasErrors('items');
     }
 
-    public function test_commissioner_can_approve_restock_and_auto_generates_inbound_transaction(): void
+    public function test_commissioner_approval_does_not_increment_stock_until_warehouse_records_inbound(): void
     {
         $service = app(RestockRequestService::class);
         $request = $service->createRequest([
@@ -193,19 +193,49 @@ class RestockRequestControllerTest extends TestCase
         $this->assertEquals('approved', $freshRequest->status);
         $this->assertEquals($this->commissioner->id, $freshRequest->reviewed_by);
         $this->assertNotNull($freshRequest->reviewed_at);
+        $this->assertNull($freshRequest->fulfilled_at);
 
         // Verifikasi detail approved_quantity disinkronkan
         foreach ($freshRequest->details as $detail) {
             $this->assertEquals($detail->requested_quantity, $detail->approved_quantity);
         }
 
-        // Verifikasi transaksi Inbound otomatis terbit
+        // Pada tahap persetujuan Komisaris, transaksi Inbound BELUM terbentuk dan stok fisik BELUM bertambah
+        $this->assertEquals(0, StockTransaction::where('type', 'inbound')->count());
+        $this->assertEquals(10, $this->productA->fresh()->current_stock);
+        $this->assertEquals(5, $this->productB->fresh()->current_stock);
+
+        // Staf gudang melakukan pencatatan barang masuk saat barang tiba berdasarkan ACC Komisaris
+        $inboundResponse = $this->actingAs($this->warehouseStaff)->post(route('transactions.inbound.store'), [
+            'reference_no' => 'TRX-IN-CLOSED-001',
+            'transaction_date' => now()->format('Y-m-d H:i:s'),
+            'party_name' => 'PT Distributor Utama',
+            'notes' => 'Barang tiba sesuai PO',
+            'restock_request_id' => $freshRequest->id,
+            'items' => [
+                [
+                    'product_id' => $this->productA->id,
+                    'quantity' => 40,
+                    'unit_price' => 35000,
+                ],
+                [
+                    'product_id' => $this->productB->id,
+                    'quantity' => 20,
+                    'unit_price' => 70000,
+                ],
+            ],
+        ]);
+
+        $inboundResponse->assertRedirect(route('transactions.index'));
+        $inboundResponse->assertSessionHas('success');
+
         $inboundTrx = StockTransaction::where('type', 'inbound')->first();
         $this->assertNotNull($inboundTrx);
-        $this->assertStringContainsString($request->request_no, $inboundTrx->party_name);
+        $this->assertEquals($freshRequest->id, $inboundTrx->restock_request_id);
         $this->assertCount(2, $inboundTrx->details);
+        $this->assertNotNull($freshRequest->fresh()->fulfilled_at);
 
-        // Verifikasi stok produk bertambah secara atomik
+        // Verifikasi stok produk bertambah tepat 1x secara atomik
         $this->assertEquals(10 + 40, $this->productA->fresh()->current_stock);
         $this->assertEquals(5 + 20, $this->productB->fresh()->current_stock);
     }
@@ -296,8 +326,8 @@ class RestockRequestControllerTest extends TestCase
             ->post(route('restock.approve', $request->id))
             ->assertForbidden();
 
-        // Verifikasi transaksi Inbound hanya diterbitkan tepat 1 kali
-        $this->assertEquals(1, StockTransaction::where('type', 'inbound')->count());
-        $this->assertEquals(10 + 15, $this->productA->fresh()->current_stock);
+        // Persetujuan Komisaris bersifat 1x dan tidak menerbitkan Inbound premature sebelum barang tiba
+        $this->assertEquals(0, StockTransaction::where('type', 'inbound')->count());
+        $this->assertEquals(10, $this->productA->fresh()->current_stock);
     }
 }

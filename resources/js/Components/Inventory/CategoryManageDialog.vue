@@ -160,9 +160,9 @@ function handleClose(val: boolean) {
         </div>
       </div>
 
-      <!-- Main Body: Two Columns (Form + List) -->
-      <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 max-h-[75vh] overflow-y-auto">
-        <!-- Form Section (5 Cols) -->
+      <!-- Main Body: Two Separated Fixed-Height Columns (Static Left Form + Scrollable Right List) -->
+      <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 md:h-[360px] max-md:max-h-[75vh] max-md:overflow-y-auto overflow-hidden">
+        <!-- Form Section (5 Cols - Static / Never Scrolls Away) -->
         <div class="md:col-span-5 space-y-4 rounded-xl p-4 bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800 self-start">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
@@ -222,16 +222,27 @@ function handleClose(val: boolean) {
           </form>
         </div>
 
-        <!-- List Section (7 Cols) -->
-        <div class="md:col-span-7 space-y-3">
-          <div class="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
+        <!-- List Section (7 Cols - Separated & Independently Scrollable with Fixed Height) -->
+        <div class="md:col-span-7 flex flex-col min-h-0 md:h-full border-t md:border-t-0 md:border-l border-slate-200/80 dark:border-slate-800/80 pt-4 md:pt-0 md:pl-5">
+          <div class="shrink-0 flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
             <span class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
               Daftar Kategori Terdaftar ({{ categories.length }})
             </span>
-            <span class="text-[10px] text-slate-400">Total Kategori</span>
+            <span class="text-[10px] text-slate-400">Gulir untuk melihat semua</span>
           </div>
 
-          <div class="space-y-2">
+          <div
+            v-if="categories.length === 0"
+            class="flex-1 flex flex-col items-center justify-center text-center py-8 text-xs text-slate-400"
+          >
+            <FolderTree class="h-8 w-8 text-slate-300 dark:text-slate-700 mb-2" />
+            <span>Belum ada kategori terdaftar.</span>
+          </div>
+
+          <div
+            v-else
+            class="flex-1 min-h-0 overflow-y-auto max-md:max-h-[260px] pr-1.5 mt-2.5 space-y-2 custom-scrollbar"
+          >
             <div
               v-for="cat in categories"
               :key="cat.id"

@@ -11,6 +11,7 @@ import {
   DialogDescription,
 } from '@/Components/ui/dialog'
 import { Button } from '@/Components/ui/button'
+import RupiahInput from '@/Components/RupiahInput.vue'
 import {
   ArrowLeft,
   Plus,
@@ -33,6 +34,7 @@ import {
   ShieldAlert,
   Loader2,
   ClipboardCheck,
+  Lock,
 } from 'lucide-vue-next'
 
 export interface Category {
@@ -87,7 +89,8 @@ const props = defineProps<{
   categories: Category[]
   generatedRef: string
   approvedRestocks?: ApprovedRestock[]
-  preselectedRestockId?: string
+  preselectedRestockId?: string | null
+  preselectedFulfilled?: boolean
 }>()
 
 const selectedRestockId = ref<string>(props.preselectedRestockId || '')
@@ -96,6 +99,8 @@ const activeRestock = computed(() => {
   if (!selectedRestockId.value || !props.approvedRestocks) return null
   return props.approvedRestocks.find((r) => r.id === selectedRestockId.value) || null
 })
+
+const isLockedByRestock = computed(() => Boolean(activeRestock.value))
 
 function applyRestockRequest(restockId: string) {
   selectedRestockId.value = restockId
@@ -107,10 +112,12 @@ function applyRestockRequest(restockId: string) {
   const restock = props.approvedRestocks?.find((r) => r.id === restockId)
   if (!restock) return
 
+  form.restock_request_id = restock.id
+
   // Set catatan bukti penerimaan otomatis
   form.notes = `Penerimaan pengadaan restock berkas ${restock.request_no} (Disetujui Komisaris).`
 
-  // Populasi seluruh item produk yang disetujui
+  // Populasi seluruh item produk yang disetujui (SKU, Kuantitas, Harga terkunci)
   if (restock.items && restock.items.length > 0) {
     form.items = restock.items.map((item) => ({
       product_id: item.product_id,
@@ -125,6 +132,7 @@ function applyRestockRequest(restockId: string) {
 
 function clearRestockSelection() {
   selectedRestockId.value = ''
+  form.restock_request_id = ''
   form.notes = ''
   form.items = [
     {
@@ -143,6 +151,7 @@ const form = useForm({
   transaction_date: new Date().toISOString().slice(0, 16), // YYYY-MM-DDTHH:mm
   party_name: '',
   notes: '',
+  restock_request_id: '',
   items: [
     {
       product_id: '',
@@ -183,7 +192,7 @@ function removeItem(index: number) {
 
 function selectProduct(index: number, product: ProductItem) {
   form.items[index].product_id = product.id
-  form.items[index].unit_price = product.unit_price
+  form.items[index].unit_price = Number(product.unit_price) || 0
   form.items[index].searchQuery = `${product.sku} - ${product.name}`
   form.items[index].isDropdownOpen = false
 }
@@ -466,6 +475,20 @@ function applyCsvToForm() {
 
       <!-- Form Container -->
       <form @submit.prevent="promptSubmit" class="space-y-6">
+        <!-- Info Banner jika berkas restock dari URL sudah pernah direalisasikan -->
+        <div
+          v-if="preselectedFulfilled"
+          class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 flex items-start gap-3"
+        >
+          <CheckCircle2 class="h-5 w-5 shrink-0 text-[#10B981] mt-0.5" />
+          <div class="text-xs sm:text-sm space-y-0.5">
+            <p class="font-bold">Berkas Pengadaan Sudah Direalisasikan</p>
+            <p class="text-xs">
+              Berkas restock tersebut telah selesai dicatat menjadi transaksi Barang Masuk (Inbound) dan tidak dapat diinput ulang. Anda tetap dapat mencatat transaksi Inbound manual di bawah ini jika ada penerimaan lain.
+            </p>
+          </div>
+        </div>
+
         <!-- Error Banner jika ada error validasi -->
         <div
           v-if="validationError || Object.keys(form.errors).length > 0"
@@ -635,26 +658,39 @@ function applyCsvToForm() {
                 2. Rincian Barang Masuk
               </h3>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Pilih SKU produk atau unggah berkas CSV untuk mencatat penerimaan barang.
+                {{
+                  isLockedByRestock
+                    ? `Rincian SKU, jumlah masuk, dan harga beli dikunci otomatis sesuai persetujuan Komisaris (${activeRestock?.request_no}).`
+                    : 'Pilih SKU produk atau unggah berkas CSV untuk mencatat penerimaan barang.'
+                }}
               </p>
             </div>
             <div class="flex items-center gap-2 self-start sm:self-auto">
-              <button
-                type="button"
-                @click="openCsvModal"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors border border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700/80 cursor-pointer shadow-2xs"
+              <div
+                v-if="isLockedByRestock"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 px-3 py-2 text-xs font-semibold text-[#2563EB] dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70"
               >
-                <FileSpreadsheet class="h-3.5 w-3.5 text-[#2563EB]" />
-                Impor dari CSV
-              </button>
-              <button
-                type="button"
-                @click="addItem"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 transition-colors border border-blue-200/60 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60 cursor-pointer shadow-2xs"
-              >
-                <Plus class="h-3.5 w-3.5" />
-                Tambah Baris Produk
-              </button>
+                <Lock class="h-3.5 w-3.5" />
+                <span>Terkunci sesuai ACC {{ activeRestock?.request_no }}</span>
+              </div>
+              <template v-else>
+                <button
+                  type="button"
+                  @click="openCsvModal"
+                  class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors border border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700/80 cursor-pointer shadow-2xs"
+                >
+                  <FileSpreadsheet class="h-3.5 w-3.5 text-[#2563EB]" />
+                  Impor dari CSV
+                </button>
+                <button
+                  type="button"
+                  @click="addItem"
+                  class="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 transition-colors border border-blue-200/60 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60 cursor-pointer shadow-2xs"
+                >
+                  <Plus class="h-3.5 w-3.5" />
+                  Tambah Baris Produk
+                </button>
+              </template>
             </div>
           </div>
 
@@ -664,7 +700,7 @@ function applyCsvToForm() {
               v-for="(item, index) in form.items"
               :key="index"
               class="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-4 transition-all dark:border-slate-800 dark:bg-slate-900/40"
-              :class="item.isDropdownOpen ? 'relative z-30 ring-2 ring-[#2563EB]/20 shadow-md' : 'relative z-10'"
+              :class="item.isDropdownOpen && !isLockedByRestock ? 'relative z-30 ring-2 ring-[#2563EB]/20 shadow-md' : 'relative z-10'"
             >
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-12 items-start">
                 <!-- Dropdown Search Produk (Col 5) -->
@@ -677,17 +713,25 @@ function applyCsvToForm() {
                     <input
                       type="text"
                       v-model="item.searchQuery"
-                      @focus="item.isDropdownOpen = true"
-                      @click="item.isDropdownOpen = true"
+                      :disabled="isLockedByRestock"
+                      :readonly="isLockedByRestock"
+                      @focus="!isLockedByRestock && (item.isDropdownOpen = true)"
+                      @click="!isLockedByRestock && (item.isDropdownOpen = true)"
                       placeholder="Cari SKU atau Nama Produk..."
-                      class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                      :class="[
+                        'h-9 w-full rounded-xl border px-3 py-1.5 pr-9 text-xs sm:text-sm font-medium focus:outline-none',
+                        isLockedByRestock
+                          ? 'border-slate-200 bg-slate-100/90 text-slate-600 cursor-not-allowed dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300'
+                          : 'border-slate-200 bg-white text-slate-900 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 dark:border-slate-800 dark:bg-slate-800 dark:text-white',
+                      ]"
                     />
-                    <Search class="absolute right-3 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Lock v-if="isLockedByRestock" class="absolute right-3 top-2.5 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                    <Search v-else class="absolute right-3 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
                   </div>
 
                   <!-- Dropdown Search Result Popup -->
                   <div
-                    v-if="item.isDropdownOpen"
+                    v-if="item.isDropdownOpen && !isLockedByRestock"
                     class="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-slate-800 dark:bg-slate-800 custom-scrollbar ring-1 ring-black/5 dark:ring-white/10"
                   >
                     <div
@@ -730,7 +774,14 @@ function applyCsvToForm() {
                     type="number"
                     min="1"
                     required
-                    class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-bold text-[#10B981] focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/15 dark:border-slate-800 dark:bg-slate-800 dark:text-emerald-400"
+                    :disabled="isLockedByRestock"
+                    :readonly="isLockedByRestock"
+                    :class="[
+                      'h-9 w-full rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold focus:outline-none',
+                      isLockedByRestock
+                        ? 'border-slate-200 bg-slate-100/90 text-emerald-700 cursor-not-allowed dark:border-slate-800 dark:bg-slate-800/80 dark:text-emerald-400'
+                        : 'border-slate-200 bg-white text-[#10B981] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/15 dark:border-slate-800 dark:bg-slate-800 dark:text-emerald-400',
+                    ]"
                   />
                 </div>
 
@@ -739,13 +790,13 @@ function applyCsvToForm() {
                   <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Harga Beli / Unit
                   </label>
-                  <input
-                    v-model.number="item.unit_price"
-                    type="number"
-                    step="any"
-                    min="0"
-                    placeholder="Rp"
-                    class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                  <RupiahInput
+                    v-model="item.unit_price"
+                    :disabled="isLockedByRestock"
+                    :readonly="isLockedByRestock"
+                    :locked="isLockedByRestock"
+                    :show-preview="false"
+                    placeholder="0"
                   />
                 </div>
 
@@ -762,9 +813,17 @@ function applyCsvToForm() {
                   />
                 </div>
 
-                <!-- Tombol Hapus Row (Col 1) -->
+                <!-- Tombol Hapus Row / Indikator Terkunci (Col 1) -->
                 <div class="sm:col-span-1 flex justify-end sm:pt-6">
+                  <div
+                    v-if="isLockedByRestock"
+                    class="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 flex items-center justify-center text-slate-400"
+                    title="Baris item terkunci sesuai berkas ACC Komisaris"
+                  >
+                    <Lock class="h-3.5 w-3.5" />
+                  </div>
                   <button
+                    v-else
                     type="button"
                     :disabled="form.items.length <= 1"
                     @click="removeItem(index)"
@@ -905,6 +964,10 @@ function applyCsvToForm() {
 
           <!-- Transaction Summary Card -->
           <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-2 text-xs">
+            <div v-if="activeRestock" class="flex justify-between items-center py-1 border-b border-slate-200/60 dark:border-slate-800/60">
+              <span class="text-slate-500 dark:text-slate-400">Sumber ACC Pengadaan:</span>
+              <span class="font-mono font-bold text-[#2563EB] dark:text-blue-400">{{ activeRestock.request_no }} (Terkunci 1x Pakai)</span>
+            </div>
             <div class="flex justify-between items-center py-1 border-b border-slate-200/60 dark:border-slate-800/60">
               <span class="text-slate-500 dark:text-slate-400">No. Referensi:</span>
               <span class="font-mono font-bold text-slate-900 dark:text-white">{{ form.reference_no }}</span>

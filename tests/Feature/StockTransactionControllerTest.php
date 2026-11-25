@@ -288,4 +288,155 @@ class StockTransactionControllerTest extends TestCase
             ->where('preselectedRestockId', $restock->id)
         );
     }
+
+    public function test_inbound_from_approved_restock_marks_fulfilled_removes_from_dropdown_and_blocks_resubmission(): void
+    {
+        $restock = \App\Models\RestockRequest::create([
+            'request_no' => 'REQ-TEST-CLOSED-001',
+            'requested_by' => $this->manager->id,
+            'status' => 'approved',
+            'reviewed_at' => now(),
+            'total_estimated_cost' => 32000000,
+        ]);
+
+        \App\Models\RestockRequestDetail::create([
+            'restock_request_id' => $restock->id,
+            'product_id' => $this->product->id,
+            'requested_quantity' => 10,
+            'approved_quantity' => 10,
+            'estimated_unit_price' => 3200000,
+            'subtotal' => 32000000,
+        ]);
+
+        // 1. Sebelum diproses, berkas tampil pada dropdown Inbound
+        $this->actingAs($this->staff)
+            ->get('/transactions/inbound')
+            ->assertInertia(fn ($page) => $page->has('approvedRestocks', 1));
+
+        // 2. Submit Inbound pertama sukses
+        $payload = [
+            'reference_no' => 'TRX-IN-LOCK-001',
+            'transaction_date' => now()->toDateTimeString(),
+            'party_name' => 'PT Samsung Official',
+            'restock_request_id' => $restock->id,
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 10,
+                    'unit_price' => 3200000,
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->staff)
+            ->post('/transactions/inbound', $payload)
+            ->assertRedirect('/transactions')
+            ->assertSessionHas('success');
+
+        $this->assertSame(25, $this->product->fresh()->current_stock);
+        $this->assertNotNull($restock->fresh()->fulfilled_at);
+
+        // 3. Setelah diproses, berkas hilang dari dropdown & URL preselect memberi tanda preselectedFulfilled
+        $this->actingAs($this->staff)
+            ->get('/transactions/inbound')
+            ->assertInertia(fn ($page) => $page->has('approvedRestocks', 0));
+
+        $this->actingAs($this->staff)
+            ->get("/transactions/inbound?restock_id={$restock->id}")
+            ->assertInertia(fn ($page) => $page
+                ->has('approvedRestocks', 0)
+                ->where('preselectedRestockId', null)
+                ->where('preselectedFulfilled', true)
+            );
+
+        // 4. Submit ulang berkas yang sama wajib ditolak & stok tidak bertambah
+        $payload['reference_no'] = 'TRX-IN-LOCK-002';
+        $this->actingAs($this->staff)
+            ->post('/transactions/inbound', $payload)
+            ->assertSessionHasErrors('restock_request_id');
+
+        $this->assertSame(25, $this->product->fresh()->current_stock);
+    }
+
+    public function test_inbound_from_approved_restock_rejects_tampered_quantity_price_or_items(): void
+    {
+        $otherProduct = Product::create([
+            'sku' => 'KBD-LOGI-01',
+            'name' => 'Keyboard Mechanical',
+            'category_id' => $this->category->id,
+            'unit' => 'unit',
+            'unit_price' => 500000,
+            'current_stock' => 20,
+            'minimum_stock' => 5,
+        ]);
+
+        $restock = \App\Models\RestockRequest::create([
+            'request_no' => 'REQ-TEST-TAMPER-001',
+            'requested_by' => $this->manager->id,
+            'status' => 'approved',
+            'reviewed_at' => now(),
+            'total_estimated_cost' => 16000000,
+        ]);
+
+        \App\Models\RestockRequestDetail::create([
+            'restock_request_id' => $restock->id,
+            'product_id' => $this->product->id,
+            'requested_quantity' => 5,
+            'approved_quantity' => 5,
+            'estimated_unit_price' => 3200000,
+            'subtotal' => 16000000,
+        ]);
+
+        // A. Coba manipulasi kuantitas (5 -> 50)
+        $this->actingAs($this->staff)->post('/transactions/inbound', [
+            'reference_no' => 'TRX-TAMPER-QTY',
+            'transaction_date' => now()->toDateTimeString(),
+            'restock_request_id' => $restock->id,
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 50,
+                    'unit_price' => 3200000,
+                ],
+            ],
+        ])->assertSessionHasErrors('items');
+
+        // B. Coba mark-up harga beli (3.200.000 -> 9.000.000)
+        $this->actingAs($this->staff)->post('/transactions/inbound', [
+            'reference_no' => 'TRX-TAMPER-PRICE',
+            'transaction_date' => now()->toDateTimeString(),
+            'restock_request_id' => $restock->id,
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 5,
+                    'unit_price' => 9000000,
+                ],
+            ],
+        ])->assertSessionHasErrors('items');
+
+        // C. Coba sisipkan SKU tambahan di luar ACC Komisaris
+        $this->actingAs($this->staff)->post('/transactions/inbound', [
+            'reference_no' => 'TRX-TAMPER-SKU',
+            'transaction_date' => now()->toDateTimeString(),
+            'restock_request_id' => $restock->id,
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 5,
+                    'unit_price' => 3200000,
+                ],
+                [
+                    'product_id' => $otherProduct->id,
+                    'quantity' => 10,
+                    'unit_price' => 500000,
+                ],
+            ],
+        ])->assertSessionHasErrors('items');
+
+        // Pastikan stok dan status fulfilled tidak tersentuh sama sekali
+        $this->assertSame(15, $this->product->fresh()->current_stock);
+        $this->assertSame(20, $otherProduct->fresh()->current_stock);
+        $this->assertNull($restock->fresh()->fulfilled_at);
+    }
 }

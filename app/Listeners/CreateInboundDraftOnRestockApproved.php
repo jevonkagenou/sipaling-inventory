@@ -27,6 +27,7 @@ class CreateInboundDraftOnRestockApproved
 
         try {
             $this->stockTransactionService->createInbound([
+                'restock_request_id' => $event->request->id,
                 'party_name' => "Pengadaan Restock {$event->request->request_no}",
                 'notes' => "Draf transaksi masuk (Inbound) otomatis dari persetujuan restock {$event->request->request_no}",
                 'items' => $event->items,

@@ -40,6 +40,8 @@ export interface RestockRequest {
   reviewed_by?: string | null
   reviewer?: { id: string; name: string; email?: string } | null
   reviewed_at?: string | null
+  fulfilled_at?: string | null
+  inbound_transaction?: { id: string; restock_request_id: string; reference_no: string; transaction_date: string } | null
   review_notes?: string | null
   total_estimated_cost: number | string
   general_notes?: string | null
@@ -548,11 +550,11 @@ function formatDate(dateStr: string) {
                 <!-- 4. Rincian Barang (Hanya Jumlah SKU Sesuai Permintaan) -->
                 <td class="px-3 py-2.5 text-center whitespace-nowrap">
                   <span
-                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 text-[11px] font-bold tabular-nums border border-blue-200/60 dark:border-blue-900/60 shadow-2xs"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 text-[11px] font-bold tabular-nums border border-blue-200/60 dark:border-blue-900/60 shadow-2xs whitespace-nowrap"
                     :title="req.details && req.details.length > 0 ? req.details.map(d => `${d.product?.sku || 'SKU'}: ${d.product?.name || 'Produk'} (${d.requested_quantity} ${d.product?.unit || 'pcs'})`).join(' | ') : 'Tidak ada rincian item'"
                   >
-                    <Boxes class="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                    <span>{{ req.details_count || req.details?.length || 0 }} SKU</span>
+                    <Boxes class="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0" />
+                    <span>{{ (req.details_count || req.details?.length || 0).toLocaleString('id-ID') }} SKU</span>
                   </span>
                 </td>
 
@@ -565,39 +567,53 @@ function formatDate(dateStr: string) {
 
                 <!-- 6. Status Otorisasi Badge -->
                 <td class="px-3 py-2.5 text-center whitespace-nowrap">
-                  <span
-                    :class="[
-                      'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border',
-                      req.status === 'pending'
-                        ? 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/60 dark:border-amber-800/60 dark:text-amber-300'
-                        : req.status === 'approved'
-                          ? 'bg-emerald-50 text-[#10B981] border-emerald-200/80 dark:bg-emerald-950/60 dark:border-emerald-800/60'
-                          : req.status === 'rejected'
-                            ? 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/60 dark:border-rose-800/60 dark:text-rose-300'
-                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400',
-                    ]"
-                  >
+                  <div class="inline-flex flex-col items-center gap-1">
                     <span
-                      class="w-1.5 h-1.5 rounded-full"
-                      :class="{
-                        'bg-amber-500': req.status === 'pending',
-                        'bg-[#10B981]': req.status === 'approved',
-                        'bg-rose-500': req.status === 'rejected',
-                        'bg-slate-400': req.status === 'cancelled',
-                      }"
-                    />
-                    <span>
-                      {{
+                      :class="[
+                        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border',
                         req.status === 'pending'
-                          ? 'Menunggu'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/60 dark:border-amber-800/60 dark:text-amber-300'
                           : req.status === 'approved'
-                            ? 'Disetujui'
+                            ? 'bg-emerald-50 text-[#10B981] border-emerald-200/80 dark:bg-emerald-950/60 dark:border-emerald-800/60'
                             : req.status === 'rejected'
-                              ? 'Ditolak'
-                              : 'Dibatalkan'
-                      }}
+                              ? 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/60 dark:border-rose-800/60 dark:text-rose-300'
+                              : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400',
+                      ]"
+                    >
+                      <span
+                        class="w-1.5 h-1.5 rounded-full"
+                        :class="{
+                          'bg-amber-500': req.status === 'pending',
+                          'bg-[#10B981]': req.status === 'approved',
+                          'bg-rose-500': req.status === 'rejected',
+                          'bg-slate-400': req.status === 'cancelled',
+                        }"
+                      />
+                      <span>
+                        {{
+                          req.status === 'pending'
+                            ? 'Menunggu'
+                            : req.status === 'approved'
+                              ? 'Disetujui'
+                              : req.status === 'rejected'
+                                ? 'Ditolak'
+                                : 'Dibatalkan'
+                        }}
+                      </span>
                     </span>
-                  </span>
+                    <span
+                      v-if="req.status === 'approved' && (req.fulfilled_at || req.inbound_transaction)"
+                      class="text-[10px] font-mono font-semibold text-blue-600 dark:text-blue-400"
+                    >
+                      Masuk: {{ req.inbound_transaction?.reference_no || 'Selesai' }}
+                    </span>
+                    <span
+                      v-else-if="req.status === 'approved'"
+                      class="text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                    >
+                      Menunggu Inbound
+                    </span>
+                  </div>
                 </td>
 
                 <!-- 7. Peninjau & Catatan -->
@@ -885,8 +901,17 @@ function formatDate(dateStr: string) {
                     Tutup
                   </button>
 
+                  <Link
+                    v-if="selectedRequest.status === 'approved' && (selectedRequest.fulfilled_at || selectedRequest.inbound_transaction)"
+                    :href="route('transactions.index', { search: selectedRequest.inbound_transaction?.reference_no })"
+                    class="h-9 px-3.5 rounded-xl border border-blue-200/80 dark:border-blue-800/80 bg-blue-50/80 dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-300 hover:bg-blue-100/70 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <CheckCircle2 class="w-3.5 h-3.5 text-[#10B981]" />
+                    <span>Sudah Diterima Gudang ({{ selectedRequest.inbound_transaction?.reference_no || 'Selesai' }})</span>
+                  </Link>
+
                   <button
-                    v-if="selectedRequest.status === 'approved' && canCreateTransaction"
+                    v-else-if="selectedRequest.status === 'approved' && canCreateTransaction"
                     type="button"
                     @click="goToInbound"
                     class="h-9 inline-flex items-center gap-1.5 rounded-xl bg-[#10B981] hover:bg-emerald-700 px-4 text-xs font-semibold text-white shadow-2xs transition-colors cursor-pointer"

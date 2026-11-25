@@ -11,6 +11,7 @@ import {
 } from '@/Components/ui/dialog'
 import { Button } from '@/Components/ui/button'
 import { Input } from '@/Components/ui/input'
+import RupiahInput from '@/Components/RupiahInput.vue'
 
 interface Category {
   id: string
@@ -58,7 +59,10 @@ function resetForm() {
     form.sku = props.product.sku
     form.name = props.product.name
     form.unit = props.product.unit
-    form.unit_price = props.product.unit_price
+    const parsedPrice = Number(props.product.unit_price)
+    form.unit_price = !isNaN(parsedPrice) && Number.isInteger(parsedPrice)
+      ? String(parsedPrice)
+      : String(props.product.unit_price ?? '')
     form.current_stock = props.product.current_stock
     form.minimum_stock = props.product.minimum_stock
     form.description = props.product.description ?? ''
@@ -150,8 +154,13 @@ function submit() {
           </div>
 
           <div class="space-y-1.5">
-            <label for="unit_price" class="text-xs font-medium text-slate-700 dark:text-slate-300">Harga Satuan *</label>
-            <Input id="unit_price" name="unit_price" v-model="form.unit_price" type="number" step="0.01" min="0" class="text-xs" />
+            <label for="unit_price" class="text-xs font-medium text-slate-700 dark:text-slate-300">Harga Satuan (IDR) *</label>
+            <RupiahInput
+              id="unit_price"
+              name="unit_price"
+              v-model="form.unit_price"
+              placeholder="Contoh: 50000"
+            />
             <p v-if="form.errors.unit_price" class="text-xs text-red-600 dark:text-red-400">{{ form.errors.unit_price }}</p>
           </div>
         </div>

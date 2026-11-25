@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RestockRequest extends Model
 {
@@ -19,6 +20,7 @@ class RestockRequest extends Model
         'status',
         'reviewed_by',
         'reviewed_at',
+        'fulfilled_at',
         'review_notes',
         'total_estimated_cost',
         'general_notes',
@@ -33,6 +35,7 @@ class RestockRequest extends Model
     {
         return [
             'reviewed_at' => 'datetime',
+            'fulfilled_at' => 'datetime',
             'total_estimated_cost' => 'decimal:2',
         ];
     }
@@ -59,6 +62,30 @@ class RestockRequest extends Model
     public function details(): HasMany
     {
         return $this->hasMany(RestockRequestDetail::class, 'restock_request_id');
+    }
+
+    /**
+     * Transaksi Inbound yang merealisasikan berkas pengadaan ini (maksimal 1 transaksi).
+     */
+    public function inboundTransaction(): HasOne
+    {
+        return $this->hasOne(StockTransaction::class, 'restock_request_id');
+    }
+
+    /**
+     * Scope kueri untuk memfilter berkas disetujui yang belum direalisasikan ke Inbound gudang.
+     */
+    public function scopeUnfulfilled(Builder $query): Builder
+    {
+        return $query->whereNull('fulfilled_at')->whereDoesntHave('inboundTransaction');
+    }
+
+    /**
+     * Periksa apakah berkas pengadaan telah direalisasikan ke Inbound gudang.
+     */
+    public function isFulfilled(): bool
+    {
+        return $this->fulfilled_at !== null || $this->inboundTransaction()->exists();
     }
 
     /**

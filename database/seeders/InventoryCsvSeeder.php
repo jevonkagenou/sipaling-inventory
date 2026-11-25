@@ -126,7 +126,8 @@ class InventoryCsvSeeder extends Seeder
             while (($row = fgetcsv($handle)) !== false) {
                 $sku = trim($row[$colIndex['StockCode']]);
                 $description = trim($row[$colIndex['Description']]);
-                $price = (float) $row[$colIndex['Price']];
+                // Konversi harga dataset ritel luar negeri (GBP) ke Rupiah (IDR) dengan kurs 1 GBP = Rp 20.000
+                $price = (float) round(((float) $row[$colIndex['Price']]) * 20000);
                 $invoice = trim($row[$colIndex['Invoice']]);
                 $quantity = (int) $row[$colIndex['Quantity']];
                 $invoiceDate = trim($row[$colIndex['InvoiceDate']]);

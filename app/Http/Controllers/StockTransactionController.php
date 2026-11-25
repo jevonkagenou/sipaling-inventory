@@ -181,13 +181,14 @@ class StockTransactionController extends Controller
 
         $generatedRef = $this->stockTransactionService->generateReferenceNumber('inbound');
 
-        // Ambil daftar pengadaan restock yang sudah disetujui (Approved) untuk ditarik staf gudang
+        // Ambil daftar pengadaan restock yang sudah disetujui (Approved) & BELUM direalisasikan ke Inbound
         $approvedRestocks = RestockRequest::with([
             'details.product:id,sku,name,unit,unit_price,current_stock',
             'requester:id,name',
             'reviewer:id,name',
         ])
-            ->where('status', 'approved')
+            ->approved()
+            ->unfulfilled()
             ->latest()
             ->get()
             ->map(function ($req) {
@@ -198,12 +199,12 @@ class StockTransactionController extends Controller
                     'total_estimated_cost' => (float) $req->total_estimated_cost,
                     'review_notes' => $req->review_notes,
                     'requester_name' => $req->requester?->name,
-                    'items' => $req->details->map(function ($d) {
+                    'items' => $req->details->map(function ($d) use ($req) {
                         return [
                             'product_id' => $d->product_id,
                             'quantity' => (int) ($d->approved_quantity ?? $d->requested_quantity),
                             'unit_price' => (float) ($d->estimated_unit_price ?? $d->product?->unit_price ?? 0),
-                            'notes' => $d->notes ?? "Pengadaan: {$d->request?->request_no}",
+                            'notes' => $d->notes ?? "Pengadaan: {$req->request_no}",
                             'sku' => $d->product?->sku ?? '',
                             'name' => $d->product?->name ?? '',
                             'unit' => $d->product?->unit ?? 'pcs',
@@ -213,12 +214,24 @@ class StockTransactionController extends Controller
                 ];
             });
 
+        $preselectedRestockId = $request->query('restock_id');
+        $preselectedFulfilled = false;
+        if ($preselectedRestockId && ! $approvedRestocks->contains('id', $preselectedRestockId)) {
+            $preselectedFulfilled = RestockRequest::where('id', $preselectedRestockId)
+                ->approved()
+                ->where(function ($q) {
+                    $q->whereNotNull('fulfilled_at')->orWhereHas('inboundTransaction');
+                })
+                ->exists();
+        }
+
         return Inertia::render('Transactions/InboundCreate', [
             'products' => $products,
             'categories' => Category::select('id', 'name')->orderBy('name')->get(),
             'generatedRef' => $generatedRef,
             'approvedRestocks' => $approvedRestocks,
-            'preselectedRestockId' => $request->query('restock_id'),
+            'preselectedRestockId' => $preselectedFulfilled ? null : $preselectedRestockId,
+            'preselectedFulfilled' => $preselectedFulfilled,
         ]);
     }
 
@@ -232,6 +245,7 @@ class StockTransactionController extends Controller
             'transaction_date' => ['required', 'date'],
             'party_name' => ['nullable', 'string', 'max:150'],
             'notes' => ['nullable', 'string'],
+            'restock_request_id' => ['nullable', 'uuid', 'exists:restock_requests,id'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'uuid', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],

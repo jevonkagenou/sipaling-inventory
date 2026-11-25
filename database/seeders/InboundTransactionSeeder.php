@@ -114,7 +114,7 @@ class InboundTransactionSeeder extends Seeder
 
                 foreach ($shuffledProducts as $prod) {
                     $qty = rand(40, 150);
-                    $price = $prod->unit_price ?: 2.50;
+                    $price = ($prod->unit_price && $prod->unit_price > 0) ? $prod->unit_price : 50000;
 
                     StockTransactionDetail::create([
                         'stock_transaction_id' => $transaction->id,

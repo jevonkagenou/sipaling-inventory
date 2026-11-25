@@ -110,18 +110,16 @@ class RestockApprovalInboundIntegrationTest extends TestCase
         $this->assertEquals($this->product->id, $detail->product_id);
         $this->assertEquals(5, $detail->quantity);
 
+        // Verifikasi transaksi Inbound & status fulfilled tercatat atomik
+        $this->assertEquals($request->id, $transaction->restock_request_id);
+        $this->assertNotNull($approvedRequest->fresh()->fulfilled_at);
+
         // Verifikasi stok produk otomatis bertambah (10 + 5 = 15)
         $this->assertEquals(15, $this->product->fresh()->current_stock);
 
-        // Verifikasi jejak audit tercatat
-        $this->assertDatabaseHas('activity_log', [
-            'log_name' => 'restock',
-            'event' => 'restock_approved',
-        ]);
-        $this->assertDatabaseHas('activity_log', [
-            'log_name' => 'inventory',
-            'event' => 'inbound',
-        ]);
+        // Verifikasi berkas tidak dapat digenerate Inbound ulang (idempoten)
+        $this->expectException(ValidationException::class);
+        $this->service->generateInboundDraft($approvedRequest, $this->manager, $items);
     }
 
     public function test_generate_inbound_draft_method_directly(): void

@@ -113,12 +113,12 @@ const canManage = computed(() => {
   )
 })
 
-// Currency Formatter
+// Currency Formatter (IDR)
 const formatCurrency = (val: number | string) => {
-  return new Intl.NumberFormat('en-GB', {
+  return new Intl.NumberFormat('id-ID', {
     style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 2,
+    currency: 'IDR',
+    maximumFractionDigits: 0,
   }).format(Number(val) || 0)
 }
 
