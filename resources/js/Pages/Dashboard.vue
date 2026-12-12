@@ -178,7 +178,7 @@ const roleBadge = computed(() => {
       return {
         label: 'Auditor Internal',
         cls: 'bg-emerald-50 text-[#10B981] border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60',
-        desc: 'Investigasi log aktivitas, verifikasi integritas mutasi persediaan, dan jejak audit forensik.',
+        desc: 'Meninjau aktivitas pengguna, perubahan data, dan riwayat mutasi persediaan.',
       }
     default:
       return {
@@ -359,7 +359,7 @@ function getEventBadge(event?: string) {
               class="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 font-medium text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
             >
               <ArrowLeftRight class="w-3.5 h-3.5 text-slate-500" />
-              Verifikasi Mutasi
+              Lihat Mutasi Stok
             </Link>
           </template>
         </div>
@@ -393,7 +393,7 @@ function getEventBadge(event?: string) {
                 <template v-if="primaryRole === 'staf-gudang'">Alur Tugas Pelaksana Lapangan &bull; Laporan ke Manajer Ops</template>
                 <template v-else-if="primaryRole === 'manajer-operasional'">Koordinasi Tim &bull; Supervisi Staf &amp; Pengajuan ke Komisaris</template>
                 <template v-else-if="primaryRole === 'komisaris'">Otoritas Eksekutif &bull; Persetujuan Pengadaan Restock</template>
-                <template v-else>Pengawasan Independen &bull; Verifikasi Jejak Audit SHA-256</template>
+                <template v-else>Pantau Seluruh Perubahan Data</template>
               </h4>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-slate-900 border text-slate-700 dark:text-slate-300">
                 Hierarki Terstruktur
@@ -410,7 +410,7 @@ function getEventBadge(event?: string) {
                 Evaluasi dan berikan otorisasi persetujuan tiket Restock Multi-Item yang diajukan oleh Manajer Operasional. Pasca-persetujuan Anda, sistem otomatis menerbitkan draf penerimaan barang untuk staf gudang.
               </template>
               <template v-else>
-                Pantau seluruh rekam jejak integritas mutasi persediaan secara permanen dan anti-manipulasi melalui audit trail ledger kriptografis.
+                Tinjau riwayat perubahan data dan aktivitas pengguna untuk membantu pemeriksaan.
               </template>
             </p>
           </div>
@@ -448,7 +448,7 @@ function getEventBadge(event?: string) {
             class="h-8 px-3 rounded-lg bg-[#10B981] hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
           >
             <ShieldCheck class="h-3.5 w-3.5" />
-            <span>Verifikasi Ledger Audit</span>
+            <span>Lihat Jejak Audit Log</span>
           </Link>
         </div>
       </div>
@@ -478,9 +478,9 @@ function getEventBadge(event?: string) {
           :href="route('audit.index')"
         />
 
-        <!-- Card 3: Objek Verifikasi Mutasi -->
+        <!-- Card 3: Total Mutasi Stok -->
         <StatCard
-          title="Objek Verifikasi Mutasi"
+          title="Total Mutasi Stok"
           :value="stats.total_transactions"
           unit="transaksi"
           :description="`${stats.inbound_transactions} Inbound • ${stats.outbound_transactions} Outbound`"

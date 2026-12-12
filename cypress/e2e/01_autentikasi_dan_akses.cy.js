@@ -84,13 +84,25 @@ describe('Modul 01: Autentikasi, Pemulihan Sandi, Akun Nonaktif, & Profil Penggu
     cy.get('aside').contains(/manajemen pengguna/i).should('not.exist');
   });
 
-  it('TC_AUT_008: Autentikasi Multi-Peran: Masuk sebagai Auditor Internal & Navigasi Fisik Sidebar (Audit Forensik)', () => {
+  it('TC_AUT_008: Autentikasi Multi-Peran: Masuk sebagai Auditor Internal & Navigasi Jejak Audit Log', () => {
     cy.visit('/login');
     cy.get('input#email').clear().type('sultansyarif630@gmail.com');
     cy.get('input#password').clear().type('password');
     cy.get('button[type="submit"]').click();
 
     cy.url().should('include', '/dashboard');
+    cy.contains('h4', 'Pantau Seluruh Perubahan Data').should('be.visible');
+    cy.contains('a', 'Lihat Jejak Audit Log')
+      .should('be.visible')
+      .and('have.attr', 'href')
+      .and('include', '/audit');
+    cy.contains('a', 'Lihat Mutasi Stok')
+      .should('be.visible')
+      .and('have.attr', 'href')
+      .and('include', '/transactions');
+    cy.contains('Verifikasi Ledger Audit').should('not.exist');
+    cy.contains('Verifikasi Mutasi').should('not.exist');
+    cy.contains(/SHA-256|kriptografi|verifikasi jejak audit/i).should('not.exist');
 
     // Klik fisik menu Jejak Audit Log di aside sidebar
     cy.get('aside').contains(/jejak audit log/i).should('be.visible').click();
