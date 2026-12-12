@@ -41,6 +41,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/Components/ui/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/Components/ui/tooltip'
 
 const props = defineProps({
   products: {
@@ -447,6 +453,7 @@ onMounted(() => {
       </div>
     </template>
 
+    <TooltipProvider>
     <div class="space-y-6 max-w-7xl mx-auto pb-12">
       <!-- Header Banner & Action Bar -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
@@ -569,7 +576,27 @@ onMounted(() => {
           color="emerald"
           :icon="ShieldCheck"
           :clickable="false"
-        />
+        >
+          <template #title>
+            <span class="inline-flex items-center gap-1">
+              <span>Tingkat Kepastian Prediksi</span>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    type="button"
+                    aria-label="Penjelasan Tingkat Kepastian Prediksi"
+                    class="inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-help"
+                  >
+                    <Info class="w-3.5 h-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Menunjukkan seberapa dekat prediksi sistem dengan penjualan sebelumnya. Makin mendekati 100%, makin akurat perkiraannya.
+                </TooltipContent>
+              </Tooltip>
+            </span>
+          </template>
+        </StatCard>
       </div>
 
       <!-- Navigation Tabs: Daftar Belanja vs Grafik Detail Produk -->
@@ -746,7 +773,25 @@ onMounted(() => {
                   <th class="px-3 py-2.5 text-left">Barang</th>
                   <th class="px-3 py-2.5 text-right whitespace-nowrap">Stok Gudang</th>
                   <th class="px-3 py-2.5 text-right whitespace-nowrap">Perkiraan Laku</th>
-                  <th class="px-3 py-2.5 text-right whitespace-nowrap">Saran Restock</th>
+                  <th class="px-3 py-2.5 text-right whitespace-nowrap">
+                    <span class="inline-flex items-center justify-end gap-1">
+                      <span>Saran Restock</span>
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            type="button"
+                            aria-label="Penjelasan rumus Saran Restock"
+                            class="inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-help"
+                          >
+                            <Info class="w-3.5 h-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          Rumus: Perkiraan Laku (dibulatkan ke atas) + Stok Minimum − Stok Gudang. Jika hasilnya 0 atau kurang, stok dianggap Cukup.
+                        </TooltipContent>
+                      </Tooltip>
+                    </span>
+                  </th>
                   <th class="px-3 py-2.5 text-center whitespace-nowrap">Status</th>
                   <th class="px-3 py-2.5 text-center whitespace-nowrap w-16">Aksi</th>
                 </tr>
@@ -781,7 +826,19 @@ onMounted(() => {
                       {{ item.current_stock }} {{ item.unit }}
                     </div>
                     <div class="text-[10px] text-slate-400">
-                      Min: {{ item.minimum_stock }} {{ item.unit }}
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            type="button"
+                            class="inline-flex items-center underline decoration-dotted decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded cursor-help"
+                          >
+                            Min: {{ item.minimum_stock }} {{ item.unit }}
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          Batas minimum aman. Jika stok di bawah angka ini, status menjadi Kritis.
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                   </td>
                   <td class="px-3 py-2.5 text-right whitespace-nowrap tabular-nums font-semibold text-[#2563EB] dark:text-blue-400 text-xs">
@@ -796,27 +853,48 @@ onMounted(() => {
                     </div>
                   </td>
                   <td class="px-3 py-2.5 text-center whitespace-nowrap">
-                    <span
-                      v-if="item.status === 'RESTOCK_URGENT'"
-                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                      Kritis
-                    </span>
-                    <span
-                      v-else-if="item.suggested_quantity > 0"
-                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/60"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                      Restock
-                    </span>
-                    <span
-                      v-else
-                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 dark:bg-emerald-950/50 text-[#10B981] dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                      Aman
-                    </span>
+                    <Tooltip v-if="item.status === 'RESTOCK_URGENT'">
+                      <TooltipTrigger as-child>
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-help"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          Kritis
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Muncul jika stok gudang sama dengan atau di bawah batas minimum.
+                      </TooltipContent>
+                    </Tooltip>
+                    <Tooltip v-else-if="item.suggested_quantity > 0">
+                      <TooltipTrigger as-child>
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-help"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          Restock
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Muncul jika stok di atas batas minimum, tetapi belum cukup untuk perkiraan laku dan batas minimum.
+                      </TooltipContent>
+                    </Tooltip>
+                    <Tooltip v-else>
+                      <TooltipTrigger as-child>
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 dark:bg-emerald-950/50 text-[#10B981] dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-help"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                          Aman
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Muncul jika stok gudang sudah mencukupi perkiraan laku ditambah batas minimum.
+                      </TooltipContent>
+                    </Tooltip>
                   </td>
                   <td class="px-3 py-2.5 text-center whitespace-nowrap w-16">
                     <button
@@ -838,6 +916,16 @@ onMounted(() => {
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Contoh Perhitungan Saran Restock -->
+          <div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-blue-50/40 dark:bg-blue-950/20 text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-2">
+            <Info class="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+            <span>
+              <strong class="font-semibold text-slate-800 dark:text-slate-100">Contoh hitungan:</strong>
+              Perkiraan Laku 20 pcs + Stok Minimum 10 pcs − Stok Gudang 12 pcs =
+              <strong class="font-semibold text-amber-600 dark:text-amber-400">Saran Restock +18 pcs</strong>.
+            </span>
           </div>
 
           <!-- Footer Total -->
@@ -1346,6 +1434,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    </TooltipProvider>
 
     <!-- Modal Restock Kolektif (Multi-Item Header-Detail) -->
     <RestockRequestDialog

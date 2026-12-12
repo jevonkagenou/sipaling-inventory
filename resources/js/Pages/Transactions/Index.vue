@@ -373,23 +373,8 @@ const visiblePages = computed(() => {
           </p>
         </div>
 
-        <!-- Action Buttons (Batch Print & Mutasi Baru) -->
+        <!-- Action Buttons (Mutasi Baru) -->
         <div class="flex items-center gap-2.5 flex-wrap">
-          <button
-            type="button"
-            @click="handleBatchPrintClick"
-            :class="[
-              'h-9 px-3.5 rounded-xl text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 cursor-pointer',
-              selectedIds.length > 0
-                ? 'bg-[#2563EB] text-white hover:bg-blue-700'
-                : 'border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60'
-            ]"
-            title="Cetak Berita Acara Rekapitulasi Kolektif (Hanya 1x tanda tangan di akhir berkas)"
-          >
-            <Printer class="h-4 w-4" />
-            <span>{{ selectedIds.length > 0 ? `Cetak Berita Acara (${selectedIds.length} Dipilih)` : 'Cetak Berita Acara Kolektif' }}</span>
-          </button>
-
           <!-- Quick Action Buttons (Khusus Staf Gudang & Manajer) -->
           <template v-if="props.can_create !== false">
             <Link
