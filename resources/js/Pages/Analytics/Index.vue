@@ -1161,19 +1161,25 @@ onMounted(() => {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  @click="openRestockForCurrentProduct"
-                  class="w-full h-10 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-semibold text-xs shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                <span
+                  class="block w-full"
+                  :title="canRequestRestock ? undefined : 'Pengajuan restock hanya dapat dilakukan oleh Manajer Operasional'"
                 >
-                  <Send class="w-3.5 h-3.5" />
-                  <span v-if="(forecastData?.restock_recommendation?.suggested_quantity || 0) > 0">
-                    Buat Draf Pemesanan ({{ forecastData?.restock_recommendation?.suggested_quantity }} {{ currentProduct?.unit }})
-                  </span>
-                  <span v-else>
-                    Ajukan Restock Manual (Stok Aman)
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    :disabled="!canRequestRestock"
+                    @click="openRestockForCurrentProduct"
+                    class="w-full h-10 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-semibold text-xs shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 dark:disabled:hover:bg-slate-800"
+                  >
+                    <Send class="w-3.5 h-3.5" />
+                    <span v-if="(forecastData?.restock_recommendation?.suggested_quantity || 0) > 0">
+                      Buat Draf Pemesanan ({{ forecastData?.restock_recommendation?.suggested_quantity }} {{ currentProduct?.unit }})
+                    </span>
+                    <span v-else>
+                      Ajukan Restock Manual (Stok Aman)
+                    </span>
+                  </button>
+                </span>
               </div>
 
               <!-- Bagian 3: Mode Kepekaan Prediksi (Bahasa Manusia Bersahabat) -->
