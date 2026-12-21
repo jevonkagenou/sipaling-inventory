@@ -1,10 +1,24 @@
+# SIPALING — Sistem Inventaris Prediktif & Audit Log Terintegrasi
+
+Aplikasi web manajemen inventaris gudang berbasis *modular monolith* (**Laravel 13**, **Inertia.js v2**, **Vue 3**, **Tailwind CSS**, **Shadcn Vue**) dengan integrasi peramalan **Double Exponential Smoothing (Holt)**, pengamanan konkurensi atomik (`DB::transaction` + `lockForUpdate`), persetujuan pengadaan multi-item **Header-Detail**, serta portal **Audit Trail *append-only***.
+
+* **Tautan Demo Online (Railway):** https://sipaling-inventory-production.up.railway.app
+* **Kelompok Penyusun:** Kelompok 1 — Kelas D-IV SIB 3C, Jurusan Teknologi Informasi, Politeknik Negeri Malang
+  * Desy Dwi Puspita (`244107060145`)
+  * Felix Alberta Jevon (`244107060111`)
+  * Meutia Arafah Hidayat (`244107060078`)
+  * Najwa Kus Syafira (`244107060034`)
+  * Sultan Syarif Ubaidillah A. N. (`244107060151`)
+
+---
+
 ## Panduan Instalasi Lokal (Development)
 
 Panduan ini dirancang langkah demi langkah agar setiap anggota tim dapat menjalankan repositori SIPALING di komputer masing-masing tanpa kendala. Pastikan Anda mengikuti urutan instruksi dengan teliti.
 
 ### Persiapan Sistem (Prerequisites)
 Sebelum memulai kloning, pastikan komputer Anda telah memasang perangkat lunak berikut:
-*   **PHP** (Minimal versi 8.2)
+*   **PHP** (Minimal versi `8.4`, ekstensi `pdo_mysql`, `mbstring`, `gd`, `zip`, `bcmath`, `intl` sesuai `composer.json` dan `Dockerfile`)
 *   **Composer** (Manajer dependensi PHP)
 *   **Node.js & npm** (Minimal versi 18.x / direkomendasikan versi LTS terbaru)
 *   **Git** (Untuk menarik repositori)
@@ -17,7 +31,7 @@ Sebelum memulai kloning, pastikan komputer Anda telah memasang perangkat lunak b
 **1. Kloning Repositori**
 Buka terminal (atau Git Bash) di direktori tempat Anda ingin menyimpan proyek, lalu jalankan:
 ```bash
-git clone https://github.com/USERNAME/sipaling-inventory.git
+git clone https://github.com/jevonkagenou/sipaling-inventory.git
 cd sipaling-inventory
 ```
 
@@ -74,6 +88,33 @@ Arsitektur Laravel dengan Inertia + Vue membutuhkan **dua terminal** yang menyal
     ```
 
 Aplikasi kini sepenuhnya beroperasi! Buka *browser* Anda dan akses: **`http://localhost:8000`**
+
+---
+
+### Akun Uji (4 Peran RBAC — Mode Demo & Pengujian)
+
+Setelah menjalankan `php artisan migrate:fresh --seed`, sistem menyediakan empat peran pengguna statis hasil seeder (`database/seeders/RoleAndPermissionSeeder.php`). Untuk keamanan repositori publik, kata sandi standar lingkungan demo tidak dicantumkan secara terbuka di berkas dokumentasi ini—penguji dapat memanfaatkan panel kartu pilih cepat akun demo (*Quick Role Selector*) pada halaman `/login` atau memeriksa konfigurasi seeder lokal pada lingkungan pengujian masing-masing:
+
+| Peran Pengguna | Email Uji Bawaan | Cakupan Hak Akses Utama |
+| :--- | :--- | :--- |
+| **Komisaris** | `komisaris@sipaling.com` | Dasbor eksekutif, tinjauan & otorisasi usulan *restock* (`Approve`/`Reject`), katalog, pengguna, & audit. |
+| **Manajer Operasional** | `manajer@sipaling.com` | Manajemen kategori & produk, impor CSV, analitik peramalan DES Holt, pengajuan *restock* multi-item, & kelola akun. |
+| **Staf Gudang** | `staf@sipaling.com` | Pencatatan mutasi barang masuk (*Inbound* terkunci dari persetujuan Komisaris / manual), barang keluar (*Outbound* anti-minus), & cetak Berita Acara PDF. |
+| **Auditor Internal** | Akun `auditor-internal` (lihat `RoleAndPermissionSeeder.php`) | Akses baca-saja (*read-only*) ke Portal Jejak Audit Forensik, *Visual JSON Diff Viewer*, serta ekspor CSV/PDF. |
+
+---
+
+### Menjalankan Pengujian Otomatis
+
+*   **PHPUnit (Unit, Feature, & Concurrency Race Condition — `149` kasus uji):**
+    ```bash
+    php artisan test
+    ```
+*   **Cypress End-to-End (Antarmuka Web — `78` skenario lintas 6 berkas spec):**
+    Pastikan layanan database MySQL dan peladen aplikasi (`php artisan serve --port=8000`) sudah berjalan, lalu jalankan:
+    ```bash
+    npm run cypress:run
+    ```
 
 ---
 
